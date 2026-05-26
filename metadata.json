@@ -1,0 +1,6 @@
+{
+  "name": "Virtualizer",
+  "description": "Android Application Virtualization Container running non-installed guest APKs and cloned apps inside a secure sandbox.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

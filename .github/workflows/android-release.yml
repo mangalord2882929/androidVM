@@ -1,0 +1,78 @@
+name: Android Release Build & Deploy
+
+on:
+  push:
+    tags:
+      - 'v*' # Trigger build on release tags (e.g. v1.0.0, v2.1.0)
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: 'Skip Unit / UI Tests during this build execution'
+        required: false
+        type: boolean
+        default: true # Defaults to true, fulfilling user-requested: 'skip test step on release build time'
+      create_release:
+        description: 'Automatically create a GitHub Release draft and upload artifacts'
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy Release App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Full history for versioning if needed
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # Runs tests conditionally. Skip tests if skip_tests input is true or if context is a release tag push.
+      - name: Run Tests
+        if: ${{ github.event.inputs.skip_tests != 'true' && github.ref_type != 'tag' }}
+        run: gradle testDebugUnitTest --continue
+
+      - name: Build Release APK
+        run: gradle :app:assembleRelease
+
+      - name: Build Release Bundle (AAB)
+        run: gradle :app:bundleRelease
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release Bundle (AAB)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      # Deploying the release automatically to GitHub Releases
+      - name: Deploy & Create GitHub Release
+        if: ${{ github.ref_type == 'tag' || github.event.inputs.create_release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
